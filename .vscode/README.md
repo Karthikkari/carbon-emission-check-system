@@ -31,8 +31,4 @@ Backend:
 Database:
 - Firebase Realtime Database
 
-## ⚙️ How to Run
 
-```bash
-npm install
-node server.js
