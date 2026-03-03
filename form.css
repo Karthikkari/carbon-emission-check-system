@@ -1,0 +1,108 @@
+/* form.css - Styles for forms and input elements */
+
+.vehicle-selection {
+    margin-bottom: 30px;
+}
+
+.vehicle-options {
+    display: flex;
+    justify-content: space-around;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+.vehicle-card {
+    background-color: var(--light-color);
+    border-radius: var(--border-radius);
+    overflow: hidden;
+    width: 300px;
+    cursor: pointer;
+    transition: transform 0.3s, box-shadow 0.3s;
+    text-align: center;
+}
+
+.vehicle-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+}
+
+.vehicle-card.selected {
+    border: 3px solid var(--primary-color);
+}
+
+.vehicle-card img {
+    width: 100%;
+    height: auto;
+    object-fit: cover;
+}
+
+.vehicle-card h3 {
+    padding: 15px;
+    margin: 0;
+    background-color: var(--white);
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: var(--dark-color);
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: var(--border-radius);
+    font-size: 1rem;
+    transition: border-color 0.3s;
+}
+
+input:focus, select:focus {
+    border-color: var(--primary-color);
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(0, 121, 107, 0.2);
+}
+
+input:invalid {
+    border-color: var(--danger);
+}
+
+form button {
+    margin-top: 10px;
+    width: 100%;
+}
+
+.register-form, .emissions-form {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+/* Form validation feedback */
+.error-message {
+    color: var(--danger);
+    font-size: 0.9rem;
+    margin-top: 5px;
+}
+
+.success-message {
+    color: var(--success);
+    font-size: 0.9rem;
+    margin-top: 5px;
+}
+
+/* Responsive form */
+@media (max-width: 768px) {
+    .vehicle-card {
+        width: 100%;
+        max-width: 300px;
+    }
+    
+    input, select {
+        padding: 10px;
+    }
+}

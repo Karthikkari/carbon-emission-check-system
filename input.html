@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Enter Data</title>
+</head>
+<body>
+  <h2>Enter comma-separated numbers (e.g. 1,2,3,4)</h2>
+  <form onsubmit="submitData(event)">
+    <input type="text" id="dataInput" placeholder="1,2,3,4,5" required />
+    <button type="submit">Submit</button>
+  </form>
+
+  <script>
+    function submitData(event) {
+      event.preventDefault();
+      const input = document.getElementById('dataInput').value;
+      const encodedData = encodeURIComponent(input);
+      window.location.href = `chart.html?data=${encodedData}`;
+    }
+  </script>
+</body>
+</html>

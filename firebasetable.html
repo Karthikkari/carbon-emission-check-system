@@ -1,0 +1,565 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emissions Data Table</title>
+    <!-- Firebase SDK 
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+        }
+        .container {
+            margin-top: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #4CAF50;
+            color: white;
+            position: sticky;
+            top: 0;
+        }
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            font-size: 18px;
+            color: #666;
+        }
+        .no-data {
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+            color: #666;
+        }
+        .actions {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        button {
+            padding: 10px 15px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 0 5px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .timestamp {
+            font-size: 0.9em;
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+    <h1>Emissions Calculation Data</h1>
+    
+    <div class="actions">
+        <button id="refresh-btn">Refresh Data</button>
+        <button id="delete-all-btn">Delete All Data</button>
+        <button id="back-btn">Back to Calculator</button>
+        <a href="graph.html"><button id="graph-btn">Graph</button></a>
+    </div>
+    
+    <div class="container">
+        <div id="loading" class="loading">Loading data...</div>
+        <div id="table-container"></div>
+    </div>
+
+    <script>
+        // Initialize Firebase - Replace with your Firebase config
+        const firebaseConfig = {
+            apiKey: "AIzaSyA6TGpUE7c6u8CAOUr_y1fQwy3LDjhJXE8",
+            authDomain: "carbontrack-a84fd.firebaseapp.com",
+            databaseURL: "https://carbontrack-a84fd-default-rtdb.firebaseio.com",
+            projectId: "carbontrack-a84fd",
+            storageBucket: "carbontrack-a84fd.firebasestorage.app",
+            messagingSenderId: "788001508441",
+            appId: "1:788001508441:web:948a9512d395235446f548"
+        };
+        
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        
+        // DOM Elements
+        const tableContainer = document.getElementById('table-container');
+        const loadingElement = document.getElementById('loading');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const deleteAllBtn = document.getElementById('delete-all-btn');
+        const backBtn = document.getElementById('back-btn');
+        
+        // Format date from ISO string
+        function formatDate(isoString) {
+            if (!isoString) return 'N/A';
+            const date = new Date(isoString);
+            return `${date.toLocaleDateString()} ${date.toLocaleTimeString()}`;
+        }
+        
+        // Load and display data
+        function loadData() {
+            loadingElement.style.display = 'block';
+            tableContainer.innerHTML = '';
+            
+            db.ref('username').once('value')
+                .then(snapshot => {
+                    loadingElement.style.display = 'none';
+                    
+                    if (!snapshot.exists()) {
+                        tableContainer.innerHTML = '<div class="no-data">No emission data available.</div>';
+                        return;
+                    }
+                    
+                    // Create table element
+                    const table = document.createElement('table');
+                    table.innerHTML = `
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Vehicle Type</th>
+                                <th>Engine CC</th>
+                                <th>Distance (km)</th>
+                                <th>Fuel Type</th>
+                                <th>Daily CO₂ (kg)</th>
+                                <th>Monthly CO₂ (kg)</th>
+                                <th>Yearly CO₂ (kg)</th>
+                                <th>Trees Required</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="data-body"></tbody>
+                    `;
+                    
+                    tableContainer.appendChild(table);
+                    const tableBody = document.getElementById('data-body');
+                    
+                    // Get all entries and sort by timestamp (newest first)
+                    const entries = [];
+                    snapshot.forEach(childSnapshot => {
+                        const entryId = childSnapshot.key;
+                        const entryData = childSnapshot.val();
+                        entries.push({id: entryId, ...entryData});
+                    });
+                    
+                    // Sort entries by timestamp (newest first)
+                    entries.sort((a, b) => {
+                        return new Date(b.timestamp) - new Date(a.timestamp);
+                    });
+                    
+                    // Add each entry to the table
+                    entries.forEach(entry => {
+                        const row = document.createElement('tr');
+                        
+                        // Format vehicle type
+                        let vehicleType = entry.vehicleType || 'N/A';
+                        if (vehicleType === 'two-wheeler') vehicleType = 'Two Wheeler';
+                        if (vehicleType === 'four-wheeler') vehicleType = 'Four Wheeler';
+                        
+                        // Format fuel type
+                        let fuelType = entry.fuelType || 'N/A';
+                        fuelType = fuelType.charAt(0).toUpperCase() + fuelType.slice(1);
+                        
+                        row.innerHTML = `
+                            <td class="timestamp">${formatDate(entry.timestamp)}</td>
+                            <td>${vehicleType}</td>
+                            <td>${entry.engineCC || 'N/A'}</td>
+                            <td>${entry.distance || 'N/A'}</td>
+                            <td>${fuelType}</td>
+                            <td>${entry.dailyCO2 ? entry.dailyCO2.toFixed(2) : 'N/A'}</td>
+                            <td>${entry.monthlyCO2 ? entry.monthlyCO2.toFixed(2) : 'N/A'}</td>
+                            <td>${entry.yearlyCO2 ? entry.yearlyCO2.toFixed(2) : 'N/A'}</td>
+                            <td>${entry.treesNeeded || 'N/A'}</td>
+                            <td>
+                                <button class="delete-btn" data-id="${entry.id}">Delete</button>
+                            </td>
+                        `;
+                        
+                        tableBody.appendChild(row);
+                    });
+                    
+                    // Add event listeners to delete buttons
+                    document.querySelectorAll('.delete-btn').forEach(button => {
+                        button.addEventListener('click', function() {
+                            const entryId = this.getAttribute('data-id');
+                            deleteEntry(entryId);
+                        });
+                    });
+                })
+                .catch(error => {
+                    loadingElement.style.display = 'none';
+                    tableContainer.innerHTML = `<div class="no-data">Error loading data: ${error.message}</div>`;
+                    console.error("Error loading data:", error);
+                });
+        }
+        
+        // Delete a single entry
+        function deleteEntry(entryId) {
+            if (confirm('Are you sure you want to delete this entry?')) {
+                db.ref('username/' + entryId).remove()
+                    .then(() => {
+                        alert('Entry deleted successfully!');
+                        loadData(); // Reload the table
+                    })
+                    .catch(error => {
+                        alert('Error deleting entry: ' + error.message);
+                        console.error("Error deleting entry:", error);
+                    });
+            }
+        }
+        
+        // Delete all entries
+        function deleteAllEntries() {
+            if (confirm('Are you sure you want to delete ALL emission data? This cannot be undone.')) {
+                db.ref('username').remove()
+                    .then(() => {
+                        alert('All data deleted successfully!');
+                        loadData(); // Reload the table
+                    })
+                    .catch(error => {
+                        alert('Error deleting data: ' + error.message);
+                        console.error("Error deleting all data:", error);
+                    });
+            }
+        }
+        
+        // Event listeners
+        refreshBtn.addEventListener('click', loadData);
+        deleteAllBtn.addEventListener('click', deleteAllEntries);
+        backBtn.addEventListener('click', () => {
+            window.location.href = 'index.html'; // Adjust if your calculator is on a different page
+        });
+        
+        // Load data when page loads
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html> -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emissions Data Table</title>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+        }
+        .container {
+            margin-top: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #4CAF50;
+            color: white;
+            position: sticky;
+            top: 0;
+        }
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            font-size: 18px;
+            color: #666;
+        }
+        .no-data {
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+            color: #666;
+        }
+        .actions {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        button {
+            padding: 10px 15px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 0 5px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .timestamp {
+            font-size: 0.9em;
+            color: #777;
+        }
+        .user-welcome {
+            text-align: right;
+            padding: 10px;
+            font-size: 16px;
+            color: #4CAF50;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="logout-container" style="position: absolute; top: 10px; right: 20px;">
+        <a href="userlogin.html"><button class="logout-btn" style="padding: 8px 15px; background-color: #4ef364; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Logout</button></a>
+    </div>
+    <div class="user-welcome" id="user-welcome"></div>
+    <h1>Emissions Calculation Data</h1>
+    
+    <div class="actions">
+        <button id="refresh-btn">Refresh Data</button>
+        <button id="delete-all-btn">Delete All Data</button>
+        <button id="back-btn">Back to Calculator</button>
+        <a href="graph.html"><button id="graph-btn">Graph</button></a>
+    </div>
+    
+    <div class="container">
+        <div id="loading" class="loading">Loading data...</div>
+        <div id="table-container"></div>
+    </div>
+
+    <script>
+        // Initialize Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyA6TGpUE7c6u8CAOUr_y1fQwy3LDjhJXE8",
+            authDomain: "carbontrack-a84fd.firebaseapp.com",
+            databaseURL: "https://carbontrack-a84fd-default-rtdb.firebaseio.com",
+            projectId: "carbontrack-a84fd",
+            storageBucket: "carbontrack-a84fd.firebasestorage.app",
+            messagingSenderId: "788001508441",
+            appId: "1:788001508441:web:948a9512d395235446f548"
+        };
+        
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        
+        // DOM Elements
+        const tableContainer = document.getElementById('table-container');
+        const loadingElement = document.getElementById('loading');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const deleteAllBtn = document.getElementById('delete-all-btn');
+        const backBtn = document.getElementById('back-btn');
+        const userWelcome = document.getElementById('user-welcome');
+        
+        // Check if user is logged in
+        const userName = localStorage.getItem('userName');
+        if (!userName) {
+            // Redirect to login page if no user is logged in
+            window.location.href = 'userlogin.html';
+        } else {
+            userWelcome.textContent = `Welcome, ${userName}!`;
+        }
+        
+        // Format date from ISO string
+        function formatDate(isoString) {
+            if (!isoString) return 'N/A';
+            const date = new Date(isoString);
+            return `${date.toLocaleDateString()} ${date.toLocaleTimeString()}`;
+        }
+        
+        // Load and display data
+        function loadData() {
+            loadingElement.style.display = 'block';
+            tableContainer.innerHTML = '';
+            
+            // Get current user's name from localStorage
+            const currentUser = localStorage.getItem('userName') || 'Anonymous User';
+            
+            // Reference to the specific user's data
+            db.ref(`users/${currentUser}`).once('value')
+                .then(snapshot => {
+                    loadingElement.style.display = 'none';
+                    
+                    if (!snapshot.exists()) {
+                        tableContainer.innerHTML = '<div class="no-data">No emission data available.</div>';
+                        return;
+                    }
+                    
+                    // Create table element
+                    const table = document.createElement('table');
+                    table.innerHTML = `
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Vehicle Type</th>
+                                <th>Engine CC</th>
+                                <th>Distance (km)</th>
+                                <th>Fuel Type</th>
+                                <th>Daily CO₂ (kg)</th>
+                                <th>Monthly CO₂ (kg)</th>
+                                <th>Yearly CO₂ (kg)</th>
+                                <th>Trees Required</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="data-body"></tbody>
+                    `;
+                    
+                    tableContainer.appendChild(table);
+                    const tableBody = document.getElementById('data-body');
+                    
+                    // Get all entries
+                    const entries = [];
+                    const userData = snapshot.val();
+                    
+                    // Process the data according to the structure shown in the screenshot
+                    Object.keys(userData).forEach(entryId => {
+                        const entryData = userData[entryId];
+                        if (typeof entryData === 'object') {
+                            entries.push({
+                                id: entryId,
+                                ...entryData
+                            });
+                        }
+                    });
+                    
+                    // Sort entries by timestamp (newest first)
+                    entries.sort((a, b) => {
+                        const timestampA = a.timestamp ? new Date(a.timestamp) : new Date(0);
+                        const timestampB = b.timestamp ? new Date(b.timestamp) : new Date(0);
+                        return timestampB - timestampA;
+                    });
+                    
+                    if (entries.length === 0) {
+                        tableContainer.innerHTML = '<div class="no-data">No emission data available.</div>';
+                        return;
+                    }
+                    
+                    // Add each entry to the table
+                    entries.forEach(entry => {
+                        const row = document.createElement('tr');
+                        
+                        // Format vehicle type
+                        let vehicleType = entry.vehicleType || 'N/A';
+                        if (vehicleType === 'two-wheeler') vehicleType = 'Two Wheeler';
+                        if (vehicleType === 'four-wheeler') vehicleType = 'Four Wheeler';
+                        
+                        // Format fuel type
+                        let fuelType = entry.fuelType || 'N/A';
+                        if (typeof fuelType === 'string') {
+                            fuelType = fuelType.charAt(0).toUpperCase() + fuelType.slice(1);
+                        }
+                        
+                        row.innerHTML = `
+                            <td class="timestamp">${formatDate(entry.timestamp)}</td>
+                            <td>${vehicleType}</td>
+                            <td>${entry.engineCC || 'N/A'}</td>
+                            <td>${entry.distance || 'N/A'}</td>
+                            <td>${fuelType}</td>
+                            <td>${entry.dailyCO2 ? Number(entry.dailyCO2).toFixed(2) : 'N/A'}</td>
+                            <td>${entry.monthlyCO2 ? Number(entry.monthlyCO2).toFixed(2) : 'N/A'}</td>
+                            <td>${entry.yearlyCO2 ? Number(entry.yearlyCO2).toFixed(2) : 'N/A'}</td>
+                            <td>${entry.treesNeeded || 'N/A'}</td>
+                            <td>
+                                <button class="delete-btn" data-id="${entry.id}">Delete</button>
+                            </td>
+                        `;
+                        
+                        tableBody.appendChild(row);
+                    });
+                    
+                    // Add event listeners to delete buttons
+                    document.querySelectorAll('.delete-btn').forEach(button => {
+                        button.addEventListener('click', function() {
+                            const entryId = this.getAttribute('data-id');
+                            deleteEntry(entryId);
+                        });
+                    });
+                })
+                .catch(error => {
+                    loadingElement.style.display = 'none';
+                    tableContainer.innerHTML = `<div class="no-data">Error loading data: ${error.message}</div>`;
+                    console.error("Error loading data:", error);
+                });
+        }
+        
+        // Delete a single entry
+        function deleteEntry(entryId) {
+            const currentUser = localStorage.getItem('userName') || 'Anonymous User';
+            
+            if (confirm('Are you sure you want to delete this entry?')) {
+                db.ref(`users/${currentUser}/${entryId}`).remove()
+                    .then(() => {
+                        alert('Entry deleted successfully!');
+                        loadData(); // Reload the table
+                    })
+                    .catch(error => {
+                        alert('Error deleting entry: ' + error.message);
+                        console.error("Error deleting entry:", error);
+                    });
+            }
+        }
+        
+        // Delete all entries
+        function deleteAllEntries() {
+            const currentUser = localStorage.getItem('userName') || 'Anonymous User';
+            
+            if (confirm('Are you sure you want to delete ALL emission data? This cannot be undone.')) {
+                db.ref(`users/${currentUser}`).remove()
+                    .then(() => {
+                        alert('All data deleted successfully!');
+                        loadData(); // Reload the table
+                    })
+                    .catch(error => {
+                        alert('Error deleting data: ' + error.message);
+                        console.error("Error deleting all data:", error);
+                    });
+            }
+        }
+        
+        // Event listeners
+        refreshBtn.addEventListener('click', loadData);
+        deleteAllBtn.addEventListener('click', deleteAllEntries);
+        backBtn.addEventListener('click', () => {
+            window.location.href = 'index.html'; // Adjust if your calculator is on a different page
+        });
+        
+        // Load data when page loads
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html>

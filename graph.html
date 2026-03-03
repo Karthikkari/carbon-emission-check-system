@@ -1,0 +1,706 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Emission Graphs</title>
+  <!-- Firebase SDK 
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f0f4f8;
+      margin: 0;
+      padding: 20px;
+    }
+  
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 30px;
+      font-size: 2.5rem;
+    }
+  
+    .graph-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 30px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+  
+    .chart-wrapper {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      padding: 20px;
+      width: 400px;
+      margin-bottom: 20px;
+    }
+  
+    .buttons-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+      margin: 30px auto;
+    }
+  
+    .button {
+      padding: 12px 24px;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+      text-align: center;
+      text-decoration: none;
+    }
+    
+    .button:hover {
+      background-color: #45a049;
+    }
+    
+    .loading {
+      text-align: center;
+      padding: 50px;
+      font-size: 18px;
+      color: #666;
+    }
+    
+    .error-message {
+      text-align: center;
+      color: red;
+      padding-top: 50px;
+      font-size: 1.5rem;
+    }
+    
+    @media (max-width: 1200px) {
+      .graph-container {
+        flex-direction: column;
+      }
+      
+      .chart-wrapper {
+        width: 90%;
+        max-width: 500px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Your Emission Graphs</h1>
+  
+  <div id="loading" class="loading">Loading emission data...</div>
+  
+  <div class="graph-container" id="graph-container" style="display:none;">
+    <div class="chart-wrapper">
+      <h3 style="text-align:center; margin-bottom: 15px;">Daily CO₂ Emissions</h3>
+      <canvas id="daily-chart"></canvas>
+    </div>
+    <div class="chart-wrapper">
+      <h3 style="text-align:center; margin-bottom: 15px;">Monthly CO₂ Emissions</h3>
+      <canvas id="monthly-chart"></canvas>
+    </div>
+    <div class="chart-wrapper">
+      <h3 style="text-align:center; margin-bottom: 15px;">Yearly CO₂ Emissions</h3>
+      <canvas id="yearly-chart"></canvas>
+    </div>
+  </div>
+  
+  <div class="buttons-container">
+    <a href="index.html" class="button">Back to Calculator</a>
+    <a href="firebasetable.html" class="button">View Data Table</a>
+  </div>
+
+  <script>
+    // Initialize Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyA6TGpUE7c6u8CAOUr_y1fQwy3LDjhJXE8",
+      authDomain: "carbontrack-a84fd.firebaseapp.com",
+      databaseURL: "https://carbontrack-a84fd-default-rtdb.firebaseio.com",
+      projectId: "carbontrack-a84fd",
+      storageBucket: "carbontrack-a84fd.firebasestorage.app",
+      messagingSenderId: "788001508441",
+      appId: "1:788001508441:web:948a9512d395235446f548"
+    };
+    
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    
+    // Chart objects to allow updating
+    let dailyChart = null;
+    let monthlyChart = null;
+    let yearlyChart = null;
+
+    // DOM Elements
+    const loadingElement = document.getElementById('loading');
+    const graphContainer = document.getElementById('graph-container');
+    
+    // Colors for charts
+    const chartColors = {
+      daily: 'rgba(54, 162, 235, 0.6)',
+      monthly: 'rgba(75, 192, 192, 0.6)',
+      yearly: 'rgba(255, 99, 132, 0.6)'
+    };
+    
+    // Format date from ISO string
+    function formatDate(isoString) {
+      if (!isoString) return 'N/A';
+      const date = new Date(isoString);
+      return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    }
+
+    // Draw a chart
+    function drawChart(canvasId, data, label, color, chartObj) {
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      
+      // Destroy previous chart if exists
+      if (chartObj) {
+        chartObj.destroy();
+      }
+      
+      // Format date for display and sort by timestamp
+      const formattedData = data.map(item => {
+        return {
+          ...item,
+          formattedDate: formatDate(item.timestamp)
+        };
+      }).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+      
+      // Extract labels and data based on chart type
+      const labels = formattedData.map(item => item.formattedDate);
+      let dataPoints = [];
+      
+      if (canvasId === 'daily-chart') {
+        dataPoints = formattedData.map(item => item.dailyCO2 || 0);
+      } else if (canvasId === 'monthly-chart') {
+        dataPoints = formattedData.map(item => item.monthlyCO2 || 0);
+      } else {
+        dataPoints = formattedData.map(item => item.yearlyCO2 || 0);
+      }
+      
+      // Find the maximum value for y-axis scale
+      const maxValue = Math.max(...dataPoints, 1);
+      const yAxisMax = Math.ceil(maxValue * 1.2); // Add 20% buffer
+      
+      return new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label,
+            data: dataPoints,
+            backgroundColor: color,
+            borderColor: color.replace('0.6', '1'),
+            borderWidth: 1,
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: yAxisMax,
+              grid: {
+                color: 'rgba(0,0,0,0.05)'
+              },
+              ticks: {
+                font: {
+                  size: 14
+                }
+              },
+              title: {
+                display: true,
+                text: 'CO₂ Emissions (kg)',
+                font: {
+                  size: 16,
+                  weight: 'bold'
+                }
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              },
+              ticks: {
+                font: {
+                  size: 12
+                },
+                maxRotation: 45,
+                minRotation: 45
+              }
+            }
+          },
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: 'rgba(0,0,0,0.8)',
+              padding: 12,
+              titleFont: {
+                size: 16
+              },
+              bodyFont: {
+                size: 14
+              },
+              callbacks: {
+                title: function(tooltipItems) {
+                  return tooltipItems[0].label;
+                },
+                label: function(context) {
+                  const value = context.raw.toFixed(2);
+                  return `${label}: ${value} kg CO₂`;
+                }
+              },
+              displayColors: false
+            }
+          }
+        }
+      });
+    }
+
+    // Load data from Firebase and create charts
+    function loadDataAndCreateCharts() {
+      loadingElement.style.display = 'block';
+      graphContainer.style.display = 'none';
+      
+      db.ref('username').once('value')
+        .then(snapshot => {
+          if (!snapshot.exists()) {
+            showError('No emission data available in database.');
+            return;
+          }
+          
+          // Get all entries
+          const entries = [];
+          snapshot.forEach(childSnapshot => {
+            const entryData = childSnapshot.val();
+            entries.push(entryData);
+          });
+          
+          if (entries.length === 0) {
+            showError('No data available.');
+            return;
+          }
+          
+          // Hide loading and show graphs
+          loadingElement.style.display = 'none';
+          graphContainer.style.display = 'flex';
+          
+          // Create the charts
+          dailyChart = drawChart('daily-chart', entries, 'Daily Emissions', chartColors.daily, dailyChart);
+          monthlyChart = drawChart('monthly-chart', entries, 'Monthly Emissions', chartColors.monthly, monthlyChart);
+          yearlyChart = drawChart('yearly-chart', entries, 'Yearly Emissions', chartColors.yearly, yearlyChart);
+        })
+        .catch(error => {
+          showError(`Error loading data: ${error.message}`);
+          console.error("Error loading data:", error);
+        });
+    }
+    
+    // Show error message
+    function showError(message) {
+      loadingElement.innerHTML = `<div class="error-message">${message}</div>`;
+      loadingElement.style.display = 'block';
+      graphContainer.style.display = 'none';
+    }
+    
+    // Load data when page loads
+    document.addEventListener('DOMContentLoaded', loadDataAndCreateCharts);
+  </script>
+</body>
+</html>-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Emission Graphs</title>
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f0f4f8;
+      margin: 0;
+      padding: 20px;
+    }
+  
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 30px;
+      font-size: 2.5rem;
+    }
+  
+    .graph-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 30px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+  
+    .chart-wrapper {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      padding: 20px;
+      width: 400px;
+      margin-bottom: 20px;
+    }
+  
+    .buttons-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+      margin: 30px auto;
+    }
+  
+    .button {
+      padding: 12px 24px;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+      text-align: center;
+      text-decoration: none;
+    }
+    
+    .button:hover {
+      background-color: #45a049;
+    }
+    
+    .loading {
+      text-align: center;
+      padding: 50px;
+      font-size: 18px;
+      color: #666;
+    }
+    
+    .error-message {
+      text-align: center;
+      color: red;
+      padding-top: 50px;
+      font-size: 1.5rem;
+    }
+    
+    .user-welcome {
+      text-align: right;
+      padding: 10px;
+      font-size: 16px;
+      color: #4CAF50;
+      font-weight: bold;
+    }
+
+    @media (max-width: 1200px) {
+      .graph-container {
+        flex-direction: column;
+      }
+      
+      .chart-wrapper {
+        width: 90%;
+        max-width: 500px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="logout-container" style="position: absolute; top: 10px; right: 20px;">
+    <a href="userlogin.html"><button class="logout-btn" style="padding: 8px 15px; background-color: #4ef364; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Logout</button></a>
+</div>
+  <div class="user-welcome" id="user-welcome"></div>
+  <h1>Your Emission Graphs</h1>
+  
+  <div id="loading" class="loading">Loading emission data...</div>
+  
+  <div class="graph-container" id="graph-container" style="display:none;">
+    <div class="chart-wrapper">
+      <h3 style="text-align:center; margin-bottom: 15px;">Daily CO₂ Emissions</h3>
+      <canvas id="daily-chart"></canvas>
+    </div>
+    <div class="chart-wrapper">
+      <h3 style="text-align:center; margin-bottom: 15px;">Monthly CO₂ Emissions</h3>
+      <canvas id="monthly-chart"></canvas>
+    </div>
+    <div class="chart-wrapper">
+      <h3 style="text-align:center; margin-bottom: 15px;">Yearly CO₂ Emissions</h3>
+      <canvas id="yearly-chart"></canvas>
+    </div>
+  </div>
+  
+  <div class="buttons-container">
+    <a href="index.html" class="button">Back to Calculator</a>
+    <a href="firebasetable.html" class="button">View Data Table</a>
+  </div>
+
+  <script>
+    // Initialize Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyA6TGpUE7c6u8CAOUr_y1fQwy3LDjhJXE8",
+      authDomain: "carbontrack-a84fd.firebaseapp.com",
+      databaseURL: "https://carbontrack-a84fd-default-rtdb.firebaseio.com",
+      projectId: "carbontrack-a84fd",
+      storageBucket: "carbontrack-a84fd.firebasestorage.app",
+      messagingSenderId: "788001508441",
+      appId: "1:788001508441:web:948a9512d395235446f548"
+    };
+    
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    
+    // Chart objects to allow updating
+    let dailyChart = null;
+    let monthlyChart = null;
+    let yearlyChart = null;
+
+    // DOM Elements
+    const loadingElement = document.getElementById('loading');
+    const graphContainer = document.getElementById('graph-container');
+    const userWelcome = document.getElementById('user-welcome');
+    
+    // Check if user is logged in
+    const userName = localStorage.getItem('userName');
+    if (!userName) {
+      // Redirect to login page if no user is logged in
+      window.location.href = 'userlogin.html';
+    } else {
+      userWelcome.textContent = `Welcome, ${userName}!`;
+    }
+    
+    // Colors for charts
+    const chartColors = {
+      daily: 'rgba(54, 162, 235, 0.6)',
+      monthly: 'rgba(75, 192, 192, 0.6)',
+      yearly: 'rgba(255, 99, 132, 0.6)'
+    };
+    
+    // Format date from ISO string
+    function formatDate(isoString) {
+      if (!isoString) return 'N/A';
+      const date = new Date(isoString);
+      return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    }
+
+    // Draw a chart
+    function drawChart(canvasId, data, label, color, chartObj) {
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      
+      // Destroy previous chart if exists
+      if (chartObj) {
+        chartObj.destroy();
+      }
+      
+      // Sort by timestamp and add formatted date
+      const formattedData = data.map(item => {
+        return {
+          ...item,
+          formattedDate: formatDate(item.timestamp)
+        };
+      }).sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
+      
+      // For single flat entry, create array with one item
+      const chartData = formattedData.length > 0 ? formattedData : [{ formattedDate: 'Current', dailyCO2: 0, monthlyCO2: 0, yearlyCO2: 0 }];
+      
+      // Extract labels and data based on chart type
+      const labels = chartData.map(item => item.formattedDate);
+      let dataPoints = [];
+      
+      if (canvasId === 'daily-chart') {
+        dataPoints = chartData.map(item => Number(item.dailyCO2) || 0);
+      } else if (canvasId === 'monthly-chart') {
+        dataPoints = chartData.map(item => Number(item.monthlyCO2) || 0);
+      } else {
+        dataPoints = chartData.map(item => Number(item.yearlyCO2) || 0);
+      }
+      
+      // Find the maximum value for y-axis scale
+      const maxValue = Math.max(...dataPoints, 1);
+      const yAxisMax = Math.ceil(maxValue * 1.2); // Add 20% buffer
+      
+      return new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label,
+            data: dataPoints,
+            backgroundColor: color,
+            borderColor: color.replace('0.6', '1'),
+            borderWidth: 1,
+            borderRadius: 6,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: yAxisMax,
+              grid: {
+                color: 'rgba(0,0,0,0.05)'
+              },
+              ticks: {
+                font: {
+                  size: 14
+                }
+              },
+              title: {
+                display: true,
+                text: 'CO₂ Emissions (kg)',
+                font: {
+                  size: 16,
+                  weight: 'bold'
+                }
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              },
+              ticks: {
+                font: {
+                  size: 12
+                },
+                maxRotation: 45,
+                minRotation: 45
+              }
+            }
+          },
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: 'rgba(0,0,0,0.8)',
+              padding: 12,
+              titleFont: {
+                size: 16
+              },
+              bodyFont: {
+                size: 14
+              },
+              callbacks: {
+                title: function(tooltipItems) {
+                  return tooltipItems[0].label;
+                },
+                label: function(context) {
+                  const value = context.raw.toFixed(2);
+                  return `${label}: ${value} kg CO₂`;
+                }
+              },
+              displayColors: false
+            }
+          }
+        }
+      });
+    }
+
+    // Process entries from Firebase data
+    function processEntries(data) {
+      const entries = [];
+      
+      // Check if data exists and has the right structure
+      if (data) {
+        // Iterate through all users
+        Object.keys(data).forEach(userId => {
+          const userData = data[userId];
+          
+          // Iterate through all entries for this user
+          if (typeof userData === 'object') {
+            Object.keys(userData).forEach(entryId => {
+              const entryData = userData[entryId];
+              if (typeof entryData === 'object') {
+                entries.push({
+                  id: entryId,
+                  ...entryData
+                });
+              }
+            });
+          }
+        });
+      }
+      
+      return entries;
+    }
+
+    // Load data from Firebase and create charts
+    function loadDataAndCreateCharts() {
+      loadingElement.style.display = 'block';
+      graphContainer.style.display = 'none';
+      
+      // Get current user's name from localStorage
+      const currentUser = localStorage.getItem('userName') || 'Anonymous User';
+      
+      // Reference to the users data
+      db.ref(`users/${currentUser}`).once('value')
+        .then(snapshot => {
+          if (!snapshot.exists()) {
+            showError('No emission data available for your account.');
+            return;
+          }
+          
+          const userData = snapshot.val();
+          const entries = [];
+          
+          // Process the data - handle both single entries and collections
+          Object.keys(userData).forEach(entryId => {
+            const entryData = userData[entryId];
+            if (typeof entryData === 'object') {
+              entries.push({
+                id: entryId,
+                ...entryData
+              });
+            }
+          });
+          
+          if (entries.length === 0) {
+            showError('No emission data available for your account.');
+            return;
+          }
+          
+          // Hide loading and show graphs
+          loadingElement.style.display = 'none';
+          graphContainer.style.display = 'flex';
+          
+          // Create the charts
+          dailyChart = drawChart('daily-chart', entries, 'Daily Emissions', chartColors.daily, dailyChart);
+          monthlyChart = drawChart('monthly-chart', entries, 'Monthly Emissions', chartColors.monthly, monthlyChart);
+          yearlyChart = drawChart('yearly-chart', entries, 'Yearly Emissions', chartColors.yearly, yearlyChart);
+        })
+        .catch(error => {
+          showError(`Error loading data: ${error.message}`);
+          console.error("Error loading data:", error);
+        });
+    }
+    
+    // Show error message
+    function showError(message) {
+      loadingElement.innerHTML = `<div class="error-message">${message}</div>`;
+      loadingElement.style.display = 'block';
+      graphContainer.style.display = 'none';
+    }
+    
+    // Load data when page loads
+    document.addEventListener('DOMContentLoaded', loadDataAndCreateCharts);
+  </script>
+</body>
+</html>

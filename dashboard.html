@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - CO2 Emission Checker</title>
+    <link rel="stylesheet" href="main.css">
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Your Emission Dashboard</h1>
+            <div class="user-info">
+                <span id="user-name">User</span>
+                <button id="logout-btn" class="btn-secondary">Logout</button>
+            </div>
+        </header>
+
+        <section class="dashboard-summary">
+            <div class="summary-card">
+                <h3>Total CO2 Emissions</h3>
+                <p><span id="total-emissions">0</span> kg</p>
+            </div>
+            
+            <div class="summary-card">
+                <h3>Trees to Plant</h3>
+                <p><span id="total-trees">0</span> trees</p>
+            </div>
+            
+            <div class="summary-card">
+                <h3>Emission Trend</h3>
+                <div id="trend-indicator"></div>
+            </div>
+        </section>
+
+        <section class="emission-history">
+            <h2>Your Emission History</h2>
+            <div class="filter-controls">
+                <select id="vehicle-filter">
+                    <option value="all">All Vehicles</option>
+                    <option value="two-wheeler">Two Wheeler</option>
+                    <option value="four-wheeler">Four Wheeler</option>
+                </select>
+                <select id="time-filter">
+                    <option value="week">Last Week</option>
+                    <option value="month">Last Month</option>
+                    <option value="year">Last Year</option>
+                    <option value="all">All Time</option>
+                </select>
+            </div>
+            
+            <div class="history-chart-container">
+                <canvas id="emissions-chart"></canvas>
+            </div>
+            
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Vehicle Type</th>
+                        <th>Distance (km)</th>
+                        <th>CO2 Emission (kg)</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="history-data">
+                    <!-- History data will be inserted here -->
+                </tbody>
+            </table>
+        </section>
+        
+        <section class="environmental-impact">
+            <h2>Your Environmental Impact</h2>
+            <div class="impact-visualization">
+                <!-- Impact visualization will be inserted here -->
+            </div>
+            <div class="impact-suggestions">
+                <h3>Suggested Improvements</h3>
+                <ul id="improvement-list">
+                    <!-- Suggestions will be inserted here -->
+                </ul>
+            </div>
+        </section>
+        
+        <div class="actions">
+            <a href="index.html" class="btn-primary">Calculate New Emission</a>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.1/firebase-app.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.1/firebase-auth.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.1/firebase-firestore.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <!-- <script src="dashboard.js"></script> -->
+</body>
+</html>

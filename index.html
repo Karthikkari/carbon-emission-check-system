@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CO2 Emission Checker</title>
+    <link rel="stylesheet" href="main.css">
+    <link rel="stylesheet" href="form.css">
+    <link rel="stylesheet" href="results.css">
+</head>
+<body>
+    <div class="logout-container" style="position: absolute; top: 10px; right: 20px;">
+        <a href="userlogin.html"><button class="logout-btn" style="padding: 8px 15px; background-color: #4ef364; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Logout</button></a>
+    </div>
+    <div class="container">
+        <header>
+            <h1>CO2 Emission Checker</h1>
+            <p>Calculate your vehicle's carbon footprint and learn how to offset it</p>
+        </header>
+
+        <section class="vehicle-selection">
+            <h2>Select Your Vehicle Type</h2>
+            <div class="vehicle-options">
+                <div class="vehicle-card" id="two-wheeler">
+                    <img src="twowheeler.png" alt="Two Wheeler">
+                    <h3>Two Wheeler</h3>
+                </div>
+                <div class="vehicle-card" id="four-wheeler">
+                    <img src="fourwheeler.png" alt="Four Wheeler">
+                    <h3>Four Wheeler</h3>
+                </div>
+            </div>
+        </section>
+
+        <section class="emissions-form hidden" id="emission-form">
+            <h2>Enter Vehicle Details</h2>
+            <form id="vehicle-form">
+                <input type="hidden" id="vehicle-type" value="">
+                
+                <div class="form-group">
+                    <label for="engine-cc">Engine Capacity (CC)</label>
+                    <input type="number" id="engine-cc" required min="50" max="10000">
+                </div>
+                
+                <div class="form-group">
+                    <label for="distance">Distance Traveled Daily (km)</label>
+                    <input type="number" id="distance" required min="0" max="1000">
+                </div>
+                
+                <div class="form-group">
+                    <label for="vehicle-age">Vehicle Age (years)</label>
+                    <input type="number" id="vehicle-age" required min="0" max="50">
+                </div>
+                
+                <div class="form-group">
+                    <label for="fuel-type">Fuel Type</label>
+                    <select id="fuel-type" required>
+                        <option value="petrol">Petrol</option>
+                        <option value="diesel">Diesel</option>
+                        <option value="cng">CNG</option>
+                        <option value="electric">Electric</option>
+                    </select>
+                </div>
+                
+                <button type="submit" class="btn-primary">Calculate Emissions</button>
+            </form>
+        </section>
+
+        <section class="results hidden" id="results-section">
+            <h2>Your Carbon Footprint Results</h2>
+            
+            <div class="result-card">
+                <h3>Daily CO2 Emissions</h3>
+                <p><span id="daily-emission">0</span> kg CO2</p>
+            </div>
+            
+            <div class="result-card">
+                <h3>Monthly CO2 Emissions</h3>
+                <p><span id="monthly-emission">0</span> kg CO2</p>
+            </div>
+            
+            <div class="result-card">
+                <h3>Yearly CO2 Emissions</h3>
+                <p><span id="yearly-emission">0</span> kg CO2</p>
+            </div>
+            
+            <div class="offset-section">
+                <h3>Offset Your Emissions</h3>
+                <p>To neutralize your carbon footprint:</p>
+                <ul>
+                    <li>You need <span id="oxygen-required">0</span> kg of oxygen</li>
+                    <li>Plant approximately <span id="trees-required">0</span> trees</li>
+                </ul>
+            </div>
+            
+            <div class="impact-section">
+                <h3>Environmental Impact</h3>
+                <div id="impact-details"></div>
+            </div>
+            
+            <div class="tips-section">
+                <h3>Tips to Reduce Your Emissions</h3>
+                <ul id="tips-list"></ul>
+            </div>
+            <a href="firebasetable.html"><button id="His" class="btn-primary">History</button></a>
+            
+            <a href="graph.html"><button id="Graph" class="btn-primary">Graph</button></a>
+            <button id="save-results" class="btn-primary">Save Your Results</button>
+            <button id="start-over" class="btn-secondary">Check Another Vehicle</button>
+        </section>
+    </div>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+    <!-- App Scripts -->
+    <script src="firebase-config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
